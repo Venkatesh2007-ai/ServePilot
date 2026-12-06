@@ -1,0 +1,14 @@
+# ServePilot (Bob Restaurant AI Waiter) Dependencies
+langgraph>=1.2.0
+langchain>=1.3.0
+langchain-core>=1.8.0
+langchain-google-genai>=4.5.0
+langchain-groq>=1.2.0
+pydantic>=2.10.0
+pydantic-settings>=2.10.0
+python-dotenv>=1.0.0
+fastapi>=0.115.0
+uvicorn>=0.32.0
+rich>=13.9.0
+pytest>=8.3.0
+httpx>=0.28.0
