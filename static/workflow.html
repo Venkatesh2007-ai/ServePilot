@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ServePilot · Bob Restaurant — Live Agent Orchestration</title>
+  <style>
+    :root {
+      --canvas-bg: #f8f7f2;
+      --header-bg: #ffffff;
+      --border: #e5e2d9;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --green: #1e6b46;
+      --green-dark: #165235;
+      --green-text: #ffffff;
+      --green-sub: #cce7d8;
+      --edge-idle: #cbd5e1;
+      --edge-active: #1e6b46;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--canvas-bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 22px;
+      background: var(--header-bg);
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: var(--green); color: #fff;
+      display: grid; place-items: center; font-weight: 800; font-size: 15px;
+    }
+    .brand h1 { margin: 0; font-size: 15px; font-weight: 700; }
+    .brand p { margin: 0; font-size: 12px; color: var(--muted); }
+    .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      font-size: 12px; padding: 5px 11px; border-radius: 999px;
+      background: #eef6f1; color: var(--green);
+      border: 1px solid #c5dfd0; text-decoration: none; font-weight: 500;
+    }
+    button.btn {
+      background: #fff; color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 12px; font-weight: 600; cursor: pointer; font-size: 12px;
+    }
+    button.btn:hover { background: #f3f1ea; }
+
+    .trace-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 22px;
+      background: #fcfbf8;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      font-size: 12px;
+    }
+    .trace-chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+      font-size: 12px;
+    }
+    .trace-chip.selected {
+      background: var(--green);
+      color: #fff;
+      border-color: var(--green);
+    }
+
+    .canvas-wrap {
+      flex: 1;
+      padding: 20px 22px;
+      overflow: auto;
+      background-image: radial-gradient(#e2dfd5 1px, transparent 1px);
+      background-size: 20px 20px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .graph-stage {
+      position: relative;
+      width: 1240px;
+      min-width: 1240px;
+      height: 520px;
+      background: rgba(255, 255, 255, 0.45);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    svg.edges {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .edge-path {
+      fill: none;
+      stroke: var(--edge-idle);
+      stroke-width: 1.6;
+      transition: stroke 0.25s, stroke-width 0.25s;
+    }
+    .edge-path.dashed {
+      stroke-dasharray: 5 4;
+    }
+    .edge-path.active {
+      stroke: var(--edge-active);
+      stroke-width: 2.2;
+    }
+    .edge-label {
+      font-size: 10.5px;
+      fill: var(--muted);
+      font-weight: 500;
+    }
+    .edge-label.active {
+      fill: var(--green);
+      font-weight: 700;
+    }
+
+    .wf-node {
+      position: absolute;
+      width: 188px;
+      min-height: 60px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: #ffffff;
+      border: 1px solid #dfdcd2;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      color: var(--text);
+      transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+    }
+    .wf-node.active {
+      background: var(--green);
+      border-color: var(--green-dark);
+      color: var(--green-text);
+      box-shadow: 0 4px 12px rgba(30, 107, 70, 0.22);
+    }
+    .wf-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .wf-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .wf-meta {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .wf-node.active .wf-meta {
+      color: var(--green-sub);
+    }
+    .wf-sub {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wf-node.active .wf-sub {
+      color: var(--green-sub);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">W</div>
+      <div>
+        <h1>ServePilot · Bob Restaurant — Live Agent Orchestration</h1>
+        <p>Horizontal LangGraph Execution Flow &amp; Real-Time Path Inspector</p>
+      </div>
+    </div>
+    <div class="controls">
+      <span id="providerPill" class="pill">Mode: loading...</span>
+      <span class="pill">Live Sync: 2s</span>
+      <button class="btn" onclick="loadWorkflow()">Refresh</button>
+      <a href="/kitchen" class="pill">Kitchen KOT Board</a>
+      <a href="/" target="_blank" class="pill">Guest Table View</a>
+    </div>
+  </header>
+
+  <div class="trace-bar" id="traceBar">
+    <span style="font-weight:600;color:var(--muted)">Recent Runs:</span>
+    <span style="color:var(--muted)">Waiting for guest messages...</span>
+  </div>
+
+  <main class="canvas-wrap">
+    <div class="graph-stage" id="graphStage">
+      <svg class="edges" id="edgesSvg" viewBox="0 0 1240 520"></svg>
+      <!-- Nodes injected by JS so coordinates stay exact -->
+    </div>
+  </main>
+
+  <script>
+    const NODES = [
+      { id: "guest_msg",    x: 24,   y: 225, title: "Guest message",       sub: "web_chat" },
+      { id: "supervisor",   x: 255,  y: 225, title: "Supervisor router",   sub: "Understand request" },
+
+      // Top branch: Menu & Policy
+      { id: "menu_agent",   x: 500,  y: 65,  title: "Menu & Policy",       sub: "search_menu / policy" },
+      { id: "menu_tools",   x: 745,  y: 65,  title: "Menu & Stock DB",     sub: "Live availability & info" },
+
+      // Middle branch: Order & Kitchen
+      { id: "order_agent",  x: 500,  y: 225, title: "Order & Kitchen",     sub: "Build / confirm order" },
+      { id: "bill_preview", x: 745,  y: 185, title: "Bill & stock check",  sub: "calculate_bill_preview" },
+      { id: "dispatch_kot", x: 995,  y: 145, title: "Dispatch to kitchen", sub: "place_kitchen_order" },
+      { id: "cancel_order", x: 995,  y: 270, title: "Cancel order",        sub: "Only on cancel" },
+
+      // Bottom branch: Order Status
+      { id: "status_agent", x: 500,  y: 385, title: "Order Status",        sub: "Track KOT & ETA" },
+      { id: "status_tools", x: 745,  y: 385, title: "Live KOT & ETA",      sub: "get_order_status" },
+    ];
+
+    const EDGES = [
+      { id: "e-g-sup",     from: "guest_msg",    to: "supervisor",   label: "" },
+      { id: "e-sup-menu",  from: "supervisor",   to: "menu_agent",   label: "menu_agent" },
+      { id: "e-sup-ord",   from: "supervisor",   to: "order_agent",  label: "order_agent" },
+      { id: "e-sup-stat",  from: "supervisor",   to: "status_agent", label: "status_agent" },
+      { id: "e-m-tools",   from: "menu_agent",   to: "menu_tools",   label: "menu_tools" },
+      { id: "e-o-bill",    from: "order_agent",  to: "bill_preview", label: "preview" },
+      { id: "e-o-kot",     from: "bill_preview", to: "dispatch_kot", label: "Confirm" },
+      { id: "e-o-cancel",  from: "order_agent",  to: "cancel_order", label: "Cancel", dashed: true },
+      { id: "e-s-tools",   from: "status_agent", to: "status_tools", label: "status_tools" },
+    ];
+
+    let selectedTraceIdx = 0;
+    let latestTraces = [];
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function initStage() {
+      const stage = document.getElementById("graphStage");
+      for (const n of NODES) {
+        const div = document.createElement("div");
+        div.className = "wf-node";
+        div.id = `wf-${n.id}`;
+        div.style.left = `${n.x}px`;
+        div.style.top = `${n.y}px`;
+        div.innerHTML = `
+          <div class="wf-top">
+            <span class="wf-title">${escapeHtml(n.title)}</span>
+            <span class="wf-meta" id="meta-${n.id}"></span>
+          </div>
+          <div class="wf-sub" id="sub-${n.id}">${escapeHtml(n.sub)}</div>
+        `;
+        stage.appendChild(div);
+      }
+
+      const svg = document.getElementById("edgesSvg");
+      const defs = `
+        <defs>
+          <marker id="arrow-idle" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#cbd5e1"></path>
+          </marker>
+          <marker id="arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#1e6b46"></path>
+          </marker>
+        </defs>
+      `;
+      let pathsHtml = defs;
+      const byId = Object.fromEntries(NODES.map(n => [n.id, n]));
+      for (const e of EDGES) {
+        const a = byId[e.from];
+        const b = byId[e.to];
+        const x1 = a.x + 188;
+        const y1 = a.y + 30;
+        const x2 = b.x;
+        const y2 = b.y + 30;
+        const cx = (x1 + x2) / 2;
+        const d = `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`;
+        const lx = (x1 + x2) / 2;
+        const ly = (y1 + y2) / 2 - 6;
+        pathsHtml += `<path id="${e.id}" class="edge-path${e.dashed ? " dashed" : ""}" d="${d}" marker-end="url(#arrow-idle)"></path>`;
+        if (e.label) {
+          pathsHtml += `<text id="lbl-${e.id}" class="edge-label" x="${lx}" y="${ly}" text-anchor="middle">${escapeHtml(e.label)}</text>`;
+        }
+      }
+      svg.innerHTML = pathsHtml;
+    }
+
+    function applyTrace(trace) {
+      const activeNodes = new Set();
+      const activeEdges = new Set();
+      const metas = {};
+      const subs = {};
+
+      if (trace) {
+        const durSec = `${(trace.duration_ms / 1000).toFixed(2)} s ✓`;
+        const tools = new Set(trace.tools_executed || []);
+        activeNodes.add("guest_msg");
+        activeNodes.add("supervisor");
+        activeEdges.add("e-g-sup");
+
+        metas.guest_msg = "✓";
+        subs.guest_msg = `${trace.order_type} · ${trace.table_number} · "${trace.user_message}"`;
+
+        metas.supervisor = durSec;
+        subs.supervisor = `Routed → ${trace.active_agent}`;
+
+        if (trace.active_agent === "menu_agent") {
+          activeNodes.add("menu_agent");
+          activeEdges.add("e-sup-menu");
+          metas.menu_agent = "✓";
+          subs.menu_agent = tools.size ? [...tools].join(", ") : "Menu response";
+          if (tools.size) {
+            activeNodes.add("menu_tools");
+            activeEdges.add("e-m-tools");
+            metas.menu_tools = "✓";
+            subs.menu_tools = [...tools].join(", ");
+          }
+        } else if (trace.active_agent === "order_agent") {
+          activeNodes.add("order_agent");
+          activeEdges.add("e-sup-ord");
+          metas.order_agent = "✓";
+          if (tools.has("calculate_bill_preview")) {
+            activeNodes.add("bill_preview");
+            activeEdges.add("e-o-bill");
+            metas.bill_preview = "✓";
+            subs.bill_preview = "Itemized GST preview";
+          }
+          if (tools.has("place_kitchen_order")) {
+            activeNodes.add("bill_preview");
+            activeNodes.add("dispatch_kot");
+            activeEdges.add("e-o-bill");
+            activeEdges.add("e-o-kot");
+            metas.bill_preview = "✓";
+            metas.dispatch_kot = "✓";
+            subs.dispatch_kot = trace.last_order_id ? `${trace.last_order_id} · QUEUED` : "Sent to kitchen";
+          }
+          if (tools.has("cancel_order")) {
+            activeNodes.add("cancel_order");
+            activeEdges.add("e-o-cancel");
+            metas.cancel_order = "✓";
+            subs.cancel_order = "Order cancelled";
+          }
+        } else if (trace.active_agent === "status_agent") {
+          activeNodes.add("status_agent");
+          activeEdges.add("e-sup-stat");
+          metas.status_agent = "✓";
+          if (tools.size) {
+            activeNodes.add("status_tools");
+            activeEdges.add("e-s-tools");
+            metas.status_tools = "✓";
+            subs.status_tools = trace.last_order_id ? `${trace.last_order_id} · Live ETA` : [...tools].join(", ");
+          }
+        }
+      }
+
+      for (const n of NODES) {
+        const el = document.getElementById(`wf-${n.id}`);
+        el.classList.toggle("active", activeNodes.has(n.id));
+        document.getElementById(`meta-${n.id}`).textContent = metas[n.id] || "";
+        document.getElementById(`sub-${n.id}`).textContent = subs[n.id] || n.sub;
+      }
+
+      for (const e of EDGES) {
+        const path = document.getElementById(e.id);
+        const isAct = activeEdges.has(e.id);
+        path.classList.toggle("active", isAct);
+        path.setAttribute("marker-end", isAct ? "url(#arrow-active)" : "url(#arrow-idle)");
+        const lbl = document.getElementById(`lbl-${e.id}`);
+        if (lbl) lbl.classList.toggle("active", isAct);
+      }
+    }
+
+    function renderTraceBar() {
+      const bar = document.getElementById("traceBar");
+      if (!latestTraces.length) {
+        bar.innerHTML = `<span style="font-weight:600;color:var(--muted)">Recent Runs:</span><span style="color:var(--muted)">No guest messages yet — chat in Guest Table View (/) to see live execution paths.</span>`;
+        return;
+      }
+      bar.innerHTML = `<span style="font-weight:600;color:var(--muted)">Recent Runs:</span>` +
+        latestTraces.map((t, idx) => {
+          const activeCls = idx === selectedTraceIdx ? " selected" : "";
+          const label = `${t.table_number}: "${t.user_message.slice(0, 26)}" → ${t.active_agent}`;
+          return `<button class="trace-chip${activeCls}" onclick="selectTrace(${idx})">${escapeHtml(label)}</button>`;
+        }).join("");
+    }
+
+    function selectTrace(idx) {
+      selectedTraceIdx = idx;
+      renderTraceBar();
+      applyTrace(latestTraces[selectedTraceIdx] || null);
+    }
+
+    async function loadWorkflow() {
+      const res = await fetch("/api/workflow");
+      const data = await res.json();
+      document.getElementById("providerPill").textContent = "Mode: " + (data.llm_provider || "offline");
+      latestTraces = data.recent_traces || [];
+      if (selectedTraceIdx >= latestTraces.length) selectedTraceIdx = 0;
+      renderTraceBar();
+      applyTrace(latestTraces[selectedTraceIdx] || null);
+    }
+
+    initStage();
+    loadWorkflow();
+    setInterval(loadWorkflow, 2000);
+  </script>
+</body>
+</html>
